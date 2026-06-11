@@ -1,6 +1,11 @@
 import type { AppState, Post, Profile } from '../types'
 import { HOUR, weekKey, weekStart } from './time'
 
+/** 前段+後段をつないだ全文(ランキング等の一覧表示用) */
+export function fullText(p: Post): string {
+  return p.punch ? `${p.body} ${p.punch}` : p.body
+}
+
 export function isVisible(state: AppState, p: Post): boolean {
   return !p.deleted && !state.reported[p.id]
 }

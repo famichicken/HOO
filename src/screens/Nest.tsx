@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useAppState } from '../store'
+import { setHidePunchInFeed, useAppState } from '../store'
 import { eggFeed, recentlyHatched } from '../lib/selectors'
 import { PostCard } from '../components/PostCard'
 
@@ -14,6 +14,25 @@ export function Nest({ onOpenPost }: { onOpenPost: (id: string) => void }) {
 
   return (
     <div className="screen">
+      <div className="punchToggleRow">
+        <span className="punchToggleLabel">後段(オチ)の表示</span>
+        <div className="punchToggle">
+          <button
+            type="button"
+            className={!state.hidePunchInFeed ? 'on' : ''}
+            onClick={() => setHidePunchInFeed(false)}
+          >
+            見せる
+          </button>
+          <button
+            type="button"
+            className={state.hidePunchInFeed ? 'on' : ''}
+            onClick={() => setHidePunchInFeed(true)}
+          >
+            開くまで隠す
+          </button>
+        </div>
+      </div>
       <div className="segmented">
         <button
           type="button"

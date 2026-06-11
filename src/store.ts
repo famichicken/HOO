@@ -3,7 +3,8 @@ import type { AppState, Notice, NoticeType, Post, PostType, Profile, Tag, Wallet
 import { DAY, HOUR, MIN, bizDate, isNightTime } from './lib/time'
 import { NPC_PROFILES, SEED_POOL, TRIVIA_POOL } from './lib/content'
 
-const STORAGE_KEY = 'hoo-app-state-v1'
+const STORAGE_KEY = 'hoo-app-state-v2'
+const LEGACY_KEYS = ['hoo-app-state-v1']
 const HATCH_MS = 24 * HOUR
 const DAILY_GRANT = 10
 const WALLET_CAP = 20
@@ -111,9 +112,10 @@ function buildWorld(now: number): AppState {
     const p = addPost({
       authorId: npcAt(i),
       type: 'trivia',
-      body: t.body,
+      body: t.lead,
+      punch: t.punch,
+      explanation: t.explanation,
       tag: t.tag,
-      sourceUrl: t.sourceUrl,
       createdAt: created,
       hatchAt: created + HATCH_MS,
       npcFinal: rollNpcFinal(),
@@ -121,14 +123,14 @@ function buildWorld(now: number): AppState {
     if (i === 0) firstEgg = p
   })
 
-  // 最初に孵化する卵には補足をひとつ(補足トリビアのデモ)
+  // 最初に孵化する卵(ラッコ)には補足をひとつ(補足トリビアのデモ)
   if (firstEgg) {
     const fe = firstEgg as Post
     addPost({
       authorId: npcAt(5),
       type: 'supplement',
       parentId: fe.id,
-      body: 'ラッコは仲間と手をつないで眠ることもある。流されない工夫その2。',
+      body: 'ラッコの毛は動物界最高密度。1平方cmに10万本以上生えている。',
       createdAt: fe.createdAt + 20 * MIN,
       hatchAt: fe.createdAt + 20 * MIN + HATCH_MS,
       npcFinal: 1 + Math.floor(Math.random() * 8),
@@ -136,32 +138,35 @@ function buildWorld(now: number): AppState {
   }
 
   // --- 今日すでに孵化した卵 6個 ---
+  let starHatched: Post | null = null
   for (let i = 0; i < 6; i++) {
     const t = takeTrivia()
     const hatchedAt = now - (0.5 + i * 1.7) * HOUR
-    addPost({
+    const p = addPost({
       authorId: npcAt(i + 3),
       type: 'trivia',
-      body: t.body,
+      body: t.lead,
+      punch: t.punch,
+      explanation: t.explanation,
       tag: t.tag,
       createdAt: hatchedAt - HATCH_MS,
       hatchAt: hatchedAt,
       hatched: true,
       hooCount: rollNpcFinal(i === 0 ? 40 : 0),
     })
+    if (i === 0) starHatched = p // 先頭はキノコのトリビア(プール13番目)
   }
 
-  // ハチミツ級の名作には補足がつく
-  const hatchedList = Object.values(posts).filter((p) => p.hatched)
-  if (hatchedList.length > 0) {
-    const star = hatchedList.reduce((a, b) => (a.hooCount > b.hooCount ? a : b))
+  // 今日の話題作には補足がつく
+  if (starHatched) {
+    const sh = starHatched as Post
     addPost({
       authorId: npcAt(7),
       type: 'supplement',
-      parentId: star.id,
-      body: 'ピラミッドから発見された数千年前のハチミツが食べられる状態だった例も。',
-      createdAt: star.hatchAt! + 30 * MIN,
-      hatchAt: star.hatchAt! + 30 * MIN + HATCH_MS,
+      parentId: sh.id,
+      body: '世界最大の生物もキノコ(ナラタケ菌)。米国で東京ドーム190個分に広がる。',
+      createdAt: sh.hatchAt! + 30 * MIN,
+      hatchAt: sh.hatchAt! + 30 * MIN + HATCH_MS,
       npcFinal: 2 + Math.floor(Math.random() * 10),
     })
   }
@@ -173,7 +178,9 @@ function buildWorld(now: number): AppState {
     addPost({
       authorId: npcAt(i),
       type: 'trivia',
-      body: t.body,
+      body: t.lead,
+      punch: t.punch,
+      explanation: t.explanation,
       tag: t.tag,
       createdAt: hatchedAt - HATCH_MS,
       hatchAt: hatchedAt,
@@ -233,6 +240,7 @@ function buildWorld(now: number): AppState {
   return {
     onboarded: false,
     meId: null,
+    hidePunchInFeed: false,
     profiles,
     posts,
     myReactions: {},
@@ -262,12 +270,32 @@ function load(): AppState {
     if (raw) {
       const s = JSON.parse(raw) as AppState
       s.now = Date.now() + s.timeOffset
+      s.hidePunchInFeed = !!s.hidePunchInFeed
       return s
     }
   } catch {
     // 壊れていたら作り直す
   }
-  return buildWorld(Date.now())
+  // 旧バージョンのデータがあればプロフィールだけ引き継いで世界を作り直す
+  const world = buildWorld(Date.now())
+  for (const key of LEGACY_KEYS) {
+    try {
+      const raw = localStorage.getItem(key)
+      if (!raw) continue
+      const old = JSON.parse(raw) as Partial<AppState>
+      const oldMe = old.profiles?.[ME_ID]
+      if (old.onboarded && oldMe) {
+        world.onboarded = true
+        world.meId = ME_ID
+        world.profiles[ME_ID] = { ...oldMe, totalHoo: oldMe.totalHoo ?? 0 }
+      }
+      localStorage.removeItem(key)
+      break
+    } catch {
+      // 旧データが読めなければ無視
+    }
+  }
+  return world
 }
 
 function persist() {
@@ -355,7 +383,8 @@ function processTime(next: AppState): AppState {
     } else {
       const t = TRIVIA_POOL[next.npcCursor % TRIVIA_POOL.length]
       const p: Post = {
-        id: uid(), authorId: author, type: 'trivia', body: t.body, tag: t.tag, sourceUrl: t.sourceUrl,
+        id: uid(), authorId: author, type: 'trivia',
+        body: t.lead, punch: t.punch, explanation: t.explanation, tag: t.tag,
         hooCount: 0, npcFinal: rollNpcFinal(), hatched: false, adopted: false, deleted: false,
         bookmarkCount: 0, createdAt: at, hatchAt: at + HATCH_MS,
       }
@@ -502,6 +531,8 @@ export function commitHoo(postId: string, amount: number): string | null {
 export interface CreatePostInput {
   type: PostType
   body: string
+  punch?: string
+  explanation?: string
   tag?: Tag
   sourceUrl?: string
   parentId?: string
@@ -509,9 +540,19 @@ export interface CreatePostInput {
 
 export function createPost(input: CreatePostInput): { error?: string; post?: Post } {
   const body = input.body.trim()
-  const maxLen = input.type === 'supplement' ? 60 : 120
-  if (!body) return { error: '本文を入れてください' }
-  if ([...body].length > maxLen) return { error: `本文は${maxLen}文字までです` }
+  const punch = input.punch?.trim() || undefined
+  const explanation = input.explanation?.trim() || undefined
+  if (input.type === 'trivia') {
+    if (!body) return { error: '前段(ふり)を入れてください' }
+    if (!punch) return { error: '後段(オチ)を入れてください' }
+    if ([...body].length > 60) return { error: '前段は60文字までです' }
+    if ([...punch].length > 60) return { error: '後段は60文字までです' }
+    if (explanation && [...explanation].length > 200) return { error: '根拠・説明は200文字までです' }
+  } else {
+    const maxLen = input.type === 'supplement' ? 60 : 120
+    if (!body) return { error: '本文を入れてください' }
+    if ([...body].length > maxLen) return { error: `本文は${maxLen}文字までです` }
+  }
   if (state.wallet.postedToday >= DAILY_POST_LIMIT) return { error: '投稿は1日10件までです' }
   if (input.type === 'verification') {
     if (!input.parentId) return { error: '検証先のタネがありません' }
@@ -526,6 +567,8 @@ export function createPost(input: CreatePostInput): { error?: string; post?: Pos
     type: input.type,
     parentId: input.parentId,
     body,
+    punch: input.type === 'trivia' ? punch : undefined,
+    explanation: input.type === 'trivia' ? explanation : undefined,
     tag: input.tag,
     sourceUrl: input.sourceUrl?.trim() || undefined,
     hooCount: 0,
@@ -577,6 +620,12 @@ export function deletePost(postId: string): string | null {
   state = { ...state, posts: { ...state.posts, [postId]: { ...p, deleted: true } } }
   emit()
   return null
+}
+
+/** 一覧での後段(オチ)表示を切り替え */
+export function setHidePunchInFeed(hide: boolean) {
+  state = { ...state, hidePunchInFeed: hide }
+  emit()
 }
 
 export function passPost(postId: string) {

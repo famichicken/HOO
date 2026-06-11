@@ -60,7 +60,10 @@ function Ceremony({ post }: { post: Post }) {
               <span className={`ceremonyNum ${big ? 'gold' : ''}`}>{count}</span>
               <span className="ceremonyUnit">ほぉ</span>
             </div>
-            <p className="ceremonyBody">{post.body}</p>
+            <p className="ceremonyBody">
+              {post.body}
+              {post.punch && <strong className="ceremonyPunch"> {post.punch}</strong>}
+            </p>
             <p className="ceremonyText">
               {zero
                 ? '森は静かだった…。次の卵に期待。'

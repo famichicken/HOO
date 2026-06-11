@@ -30,7 +30,12 @@ export interface Post {
   authorId: string
   type: PostType
   parentId?: string
+  /** トリビアの場合は前段(ふり)。他typeは本文 */
   body: string
+  /** 後段(オチ)。トリビアのみ */
+  punch?: string
+  /** 根拠・説明。詳細を開いた人だけが読める */
+  explanation?: string
   tag?: Tag
   sourceUrl?: string
   /** 孵化後にのみ意味を持つ確定ほぉ数。孵化前はUIに出さない */
@@ -73,6 +78,8 @@ export interface Notice {
 export interface AppState {
   onboarded: boolean
   meId: string | null
+  /** 一覧で後段(オチ)を隠すか(トグルで切替) */
+  hidePunchInFeed: boolean
   profiles: Record<string, Profile>
   posts: Record<string, Post>
   /** 自分が入れた確定ほぉ post_id -> amount */

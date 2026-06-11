@@ -9,18 +9,24 @@ type Mode = 'trivia' | 'seed'
 export function Compose({ onClose }: { onClose: () => void }) {
   const state = useAppState()
   const [mode, setMode] = useState<Mode>('trivia')
-  const [body, setBody] = useState('')
+  const [lead, setLead] = useState('')
+  const [punch, setPunch] = useState('')
+  const [explanation, setExplanation] = useState('')
   const [tag, setTag] = useState<Tag | undefined>(undefined)
   const [sourceUrl, setSourceUrl] = useState('')
   const [laid, setLaid] = useState(false)
 
-  const len = [...body].length
+  const leadLen = [...lead].length
+  const punchLen = [...punch].length
+  const explLen = [...explanation].length
   const recoveryLeft = 2 - state.wallet.postRecoveryCount
 
   const submit = () => {
     const res = createPost({
       type: mode,
-      body,
+      body: lead,
+      punch: mode === 'trivia' ? punch : undefined,
+      explanation: mode === 'trivia' ? explanation : undefined,
       tag: mode === 'trivia' ? tag : undefined,
       sourceUrl: sourceUrl || undefined,
     })
@@ -74,35 +80,68 @@ export function Compose({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <textarea
-          className="composerBody"
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          placeholder={
-            mode === 'trivia'
-              ? '一文で言い切る無駄知識を。(例: ラッコは海藻を体に巻いて眠る。)'
-              : '「○○って本当?」のかたちで書くと検証されやすい'
-          }
-          rows={4}
-          maxLength={120}
-          autoFocus
-        />
-        <div className="composerRow">
-          <span className={`charCount ${len > 110 ? 'warn' : ''}`}>{len}/120</span>
-        </div>
-
-        {mode === 'trivia' && (
-          <div className="tagPicker">
-            {TAGS.map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={`tagChip pick ${tag === t ? 'on' : ''}`}
-                onClick={() => setTag(tag === t ? undefined : t)}
-              >
-                #{t}
-              </button>
-            ))}
+        {mode === 'trivia' ? (
+          <>
+            <div className="fieldBlock">
+              <label className="fieldLabel">前段(ふり)</label>
+              <input
+                className="composerLead"
+                value={lead}
+                onChange={(e) => setLead(e.target.value)}
+                placeholder="例: ラッコは寝るとき"
+                maxLength={60}
+                autoFocus
+              />
+              <span className={`charCount ${leadLen > 54 ? 'warn' : ''}`}>{leadLen}/60</span>
+            </div>
+            <div className="fieldBlock">
+              <label className="fieldLabel punch">後段(オチ)</label>
+              <input
+                className="composerPunch"
+                value={punch}
+                onChange={(e) => setPunch(e.target.value)}
+                placeholder="例: 流されないように海藻を体に巻く"
+                maxLength={60}
+              />
+              <span className={`charCount ${punchLen > 54 ? 'warn' : ''}`}>{punchLen}/60</span>
+            </div>
+            <div className="fieldBlock">
+              <label className="fieldLabel">根拠・説明(任意・開いた人だけが読める)</label>
+              <textarea
+                className="composerBody"
+                value={explanation}
+                onChange={(e) => setExplanation(e.target.value)}
+                placeholder="なぜそうなのか、補強する事実や背景を。"
+                rows={3}
+                maxLength={200}
+              />
+              <span className={`charCount ${explLen > 180 ? 'warn' : ''}`}>{explLen}/200</span>
+            </div>
+            <div className="tagPicker">
+              {TAGS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className={`tagChip pick ${tag === t ? 'on' : ''}`}
+                  onClick={() => setTag(tag === t ? undefined : t)}
+                >
+                  #{t}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="fieldBlock">
+            <textarea
+              className="composerBody"
+              value={lead}
+              onChange={(e) => setLead(e.target.value)}
+              placeholder="「○○って本当?」のかたちで書くと検証されやすい"
+              rows={4}
+              maxLength={120}
+              autoFocus
+            />
+            <span className={`charCount ${leadLen > 110 ? 'warn' : ''}`}>{leadLen}/120</span>
           </div>
         )}
 
@@ -114,7 +153,12 @@ export function Compose({ onClose }: { onClose: () => void }) {
           type="url"
         />
 
-        <button type="button" className="primaryBtn full" onClick={submit} disabled={!body.trim()}>
+        <button
+          type="button"
+          className="primaryBtn full"
+          onClick={submit}
+          disabled={mode === 'trivia' ? !lead.trim() || !punch.trim() : !lead.trim()}
+        >
           {mode === 'trivia' ? '🥚 産卵する' : '🌰 タネをまく'}
         </button>
 

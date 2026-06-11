@@ -112,7 +112,19 @@ export function PostDetail({ postId, onClose }: { postId: string; onClose: () =>
             )}
           </div>
         ) : (
-          <PostCard post={post} />
+          <PostCard post={post} revealPunch />
+        )}
+
+        {!isSeed && (post.explanation || post.sourceUrl) && (
+          <div className="explBox">
+            <h3 className="sheetSection">📖 根拠・説明</h3>
+            {post.explanation && <p className="explText">{post.explanation}</p>}
+            {post.sourceUrl && (
+              <a className="sourceChip" href={post.sourceUrl} target="_blank" rel="noreferrer">
+                出典を見る ↗
+              </a>
+            )}
+          </div>
         )}
 
         {!isSeed && (

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ME_ID, useAppState } from '../store'
-import { hallOfFame, weeklyTopPosts, weeklyTopUsers } from '../lib/selectors'
+import { fullText, hallOfFame, weeklyTopPosts, weeklyTopUsers } from '../lib/selectors'
 import { weekKey } from '../lib/time'
 
 const MEDALS = ['🥇', '🥈', '🥉']
@@ -36,7 +36,7 @@ export function Ranking({ onOpenPost }: { onOpenPost: (id: string) => void }) {
               <li key={p.id} className="rankItem clickable" onClick={() => onOpenPost(p.id)}>
                 <span className="rankNo">{MEDALS[i] ?? `${i + 1}.`}</span>
                 <div className="rankBody">
-                  <p>{p.body}</p>
+                  <p>{fullText(p)}</p>
                   <span className="cardMeta">
                     {state.profiles[p.authorId]?.avatar} {state.profiles[p.authorId]?.displayName}
                   </span>
@@ -72,7 +72,7 @@ export function Ranking({ onOpenPost }: { onOpenPost: (id: string) => void }) {
           {hall.map((h) => (
             <article key={h.week} className="card hallCard clickable" onClick={() => onOpenPost(h.post.id)}>
               <div className="hallWeek">👑 {h.week} の週</div>
-              <p className="cardBody">{h.post.body}</p>
+              <p className="cardBody">{fullText(h.post)}</p>
               <div className="hallFoot">
                 <span className="cardMeta">
                   {state.profiles[h.post.authorId]?.avatar} {state.profiles[h.post.authorId]?.displayName}

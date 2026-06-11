@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Post } from '../types'
 import { ME_ID, deletePost, passPost, pushToast, reportPost, useAppState } from '../store'
 import { childrenOf } from '../lib/selectors'
@@ -9,12 +10,16 @@ export function PostCard({
   post,
   onOpen,
   compact = false,
+  revealPunch = false,
 }: {
   post: Post
   onOpen?: (id: string) => void
   compact?: boolean
+  /** 詳細画面では後段を常に表示 */
+  revealPunch?: boolean
 }) {
   const state = useAppState()
+  const [revealed, setRevealed] = useState(false)
   const author = state.profiles[post.authorId]
   const isMine = post.authorId === ME_ID
   const judged = !!state.myReactions[post.id] || !!state.passed[post.id]
@@ -26,6 +31,10 @@ export function PostCard({
 
   // 自分の卵への「気配」: 誰かがほぉした雰囲気だけ伝わる(数は孵化まで秘密)
   const hasSign = isMine && !post.hatched && post.npcFinal > 0 && progress > 0.12
+
+  // 後段(オチ)の表示判定: トグルで隠れていても、自分の投稿とタップ済みは見える
+  const punchVisible =
+    !post.punch || revealPunch || revealed || isMine || !state.hidePunchInFeed
 
   return (
     <article className={`card ${post.hatched ? 'hatchedCard' : 'eggCard'} ${compact ? 'compact' : ''}`}>
@@ -48,17 +57,39 @@ export function PostCard({
         )}
       </header>
 
-      <p
+      <div
         className={`cardBody ${onOpen ? 'clickable' : ''}`}
         onClick={onOpen ? () => onOpen(post.id) : undefined}
       >
         {post.type === 'supplement' && <span className="chinamini">ちなみに… </span>}
-        {post.body}
-      </p>
+        <span className="leadText">{post.body}</span>
+        {post.punch && (
+          punchVisible ? (
+            <span className="punchText">{post.punch}</span>
+          ) : (
+            <button
+              type="button"
+              className="punchVeil"
+              onClick={(e) => {
+                e.stopPropagation()
+                setRevealed(true)
+              }}
+            >
+              <span className="punchVeilText" aria-hidden>{post.punch}</span>
+              <span className="punchVeilLabel">タップで後段を見る</span>
+            </button>
+          )
+        )}
+      </div>
 
       <div className="cardChips">
         {post.tag && <span className="tagChip">#{post.tag}</span>}
-        {post.sourceUrl && (
+        {(post.explanation || (post.sourceUrl && post.type === 'trivia')) && onOpen && (
+          <button type="button" className="explChip" onClick={() => onOpen(post.id)}>
+            📖 根拠・説明
+          </button>
+        )}
+        {post.sourceUrl && post.type !== 'trivia' && (
           <a className="sourceChip" href={post.sourceUrl} target="_blank" rel="noreferrer">
             出典 ↗
           </a>
